@@ -34,6 +34,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(.85rem, 2vw, 1.5rem);
 }
+.portfolio-grid:has(.portfolio-album[open]) { align-items: start; }
 .portfolio-grid > .portfolio-status { grid-column: 1 / -1; margin: 0; color: #4b5c53; }
 .portfolio-card {
   display: flex;
@@ -55,7 +56,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.portfolio-photo {
+.portfolio-photo,
+.portfolio-extra-photo {
   display: block;
   width: 100%;
   padding: 0;
@@ -63,16 +65,21 @@
   background: #eee9df;
   cursor: zoom-in;
 }
-.portfolio-photo img {
+.portfolio-photo img,
+.portfolio-extra-photo img {
   display: block;
   width: 100%;
   height: auto;
+}
+.portfolio-photo img {
   aspect-ratio: 4 / 3;
   object-fit: cover;
   object-position: var(--portfolio-image-position, center);
 }
 .portfolio-card--nappali .portfolio-photo img { --portfolio-image-position: 50% 62%; }
-.portfolio-photo:focus-visible { outline-offset: -5px; }
+.portfolio-photo:focus-visible,
+.portfolio-extra-photo:focus-visible { outline-offset: -5px; }
+.portfolio-extra-photo { overflow: hidden; border-radius: 8px; }
 .portfolio-card-body {
   display: flex;
   flex: 1;
@@ -106,15 +113,11 @@
   width: 100%;
   margin-top: auto;
 }
-.portfolio-card-actions > button {
-  display: inline-flex;
-  align-items: center;
+.portfolio-card-actions > button,
+.portfolio-album > summary {
   min-height: 44px;
   margin: 0 0 .4rem;
-  padding: 0;
   color: var(--green-950);
-  background: none;
-  border: 0;
   font: inherit;
   font-size: .9375rem;
   font-weight: 650;
@@ -122,6 +125,16 @@
   text-underline-offset: .22em;
   cursor: pointer;
 }
+.portfolio-card-actions > button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.portfolio-album { width: 100%; }
+.portfolio-album > summary { padding-block: .65rem; }
+.portfolio-album-photos { display: grid; gap: .75rem; margin-bottom: .85rem; }
 .portfolio-card-actions .btn { width: 100%; padding-inline: .5rem; }
 .portfolio-more { margin-top: 1.5rem; scroll-margin-top: 105px; }
 .portfolio-more > summary {
@@ -162,6 +175,7 @@
 .portfolio-archive-grid .reference-project-body { padding: 1rem; }
 .portfolio-archive-grid .reference-project h3 { font-size: 1.0625rem; }
 .portfolio-archive-grid .reference-project-cover img { height: auto; }
+.portfolio-archive-grid .reference-project-extra { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 850px) {
   .portfolio-grid, .portfolio-archive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

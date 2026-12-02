@@ -3,19 +3,34 @@
   'use strict';
   const labels = { konyha: 'Konyhabútor', gardrob: 'Gardrób', eloszoba: 'Előszobabútor',
     furdo: 'Fürdőszobabútor', nappali: 'Nappali bútor', egyedi: 'Egyedi bútor' };
-  const projects = [
+  const portfolioPhotoSizes = '(max-width: 580px) calc(100vw - 32px), (max-width: 850px) calc((100vw - 60px) / 2), 400px';
+  const kitchenProjects = [
     { key: 'bezs', title: 'Bézs konyha, letisztult vonalakkal', ids: [60] },
     { key: 'feher-sziget', title: 'Fehér konyha szigettel', ids: [11] },
-    { key: 'vilagos-u', title: 'Világos, U alakú konyha', ids: [52, 50, 49, 51] },
-    { key: 'feher-fa', title: 'Fehér frontok, fa hatású felületek', ids: [59] },
+    { key: 'vilagos-pult', title: 'Világos konyha nyitott polcos pulttal', ids: [52, 50, 51, 49] },
+    { key: 'feher-fa', title: 'Fehér konyha fa hátfallal', ids: [59] },
     { key: 'fa-szurke', title: 'Fa hatású konyha szürke frontokkal', ids: [18, 17, 16, 14, 15] },
     { key: 'fa-fekete', title: 'Fa hatású konyha fekete felsőkkel', ids: [22, 25, 23, 26, 24, 10] },
     { key: 'tetoter', title: 'Tetőtéri konyha méretre készítve', ids: [12] },
     { key: 'etkezopult', title: 'Fehér konyha étkezőpulttal', ids: [13] },
     { key: 'szurke-sziget', title: 'Szürke konyha étkezőszigettel', ids: [21, 20, 19] },
     { key: 'tarolos-sziget', title: 'Tárolós konyhasziget', ids: [55, 53, 54] },
-    { key: 'fa-sarok', title: 'Fa hatású sarokkonyha', ids: [58, 57] },
-    { key: 'klasszikus', title: 'Klasszikus fehér sarokkonyha', ids: [56] }
+    { key: 'fa-sarok', title: 'Fa hatású sarokkonyha', ids: [57, 58] },
+    { key: 'klasszikus', title: 'Klasszikus fehér sarokkonyha', ids: [56] },
+    { key: 'feher-sarok', title: 'Fehér sarokkonyha sötét hátfallal', ids: [64, 65] }
+  ];
+  const otherProjects = [
+    { key: 'terelvalaszto', title: 'Mintás térelválasztó', ids: [31, 32, 28] },
+    { key: 'ulopados-eloszoba', title: 'Világos előszobabútor ülőpaddal', ids: [29, 30] },
+    { key: 'tukros-gardrob', title: 'Szürke gardrób tükrös tolóajtóval', ids: [47, 48] },
+    { key: 'fa-gardrob', title: 'Fa hatású gardrób fekete kerettel', ids: [61, 62, 63] },
+    { key: 'fa-furdoszoba', title: 'Fa hatású fürdőszobabútor', ids: [34, 35] },
+    { key: 'fa-eloszoba', title: 'Fa hatású előszoba', ids: [43] },
+    { key: 'tukros-eloszoba', title: 'Világos előszoba tükörrel', ids: [44] },
+    { key: 'ablak-alatti-gardrob', title: 'Gardrób ablak alatti fiókokkal', ids: [46] },
+    { key: 'fiokos-tevebutor', title: 'Fehér, fiókos tévébútor', ids: [33] },
+    { key: 'tarolofal', title: 'Polcos és fiókos tárolófal', ids: [45] },
+    { key: 'mosokonyha', title: 'Mosókonyhai beépített bútor', ids: [66] }
   ];
   const portfolioProjects = [
     { key: 'gardrob', category: 'gardrob', kind: 'Gardrób',
@@ -52,20 +67,39 @@
     return { featured, archive: images.filter(photo => !used.has(Number(photo.id))) };
   }
 
-  function groupKitchenImages(images) {
-    const remaining = [...images];
+  function groupReferenceImages(images, projects) {
+    const remaining = new Map(images.map(photo => [Number(photo.id), photo]));
     const groups = [];
     for (const project of projects) {
       const photos = [];
       for (const id of project.ids) {
-        const index = remaining.findIndex(image => Number(image.id) === id);
-        if (index >= 0) photos.push(...remaining.splice(index, 1));
+        const photo = remaining.get(id);
+        if (!photo) continue;
+        photos.push(photo);
+        remaining.delete(id);
       }
       if (photos.length) groups.push({ ...project, photos });
     }
-    // New uploads and references outside the curated list must always remain visible.
-    if (remaining.length) groups.push({ key: 'ujabb', title: 'További konyhai munkáink', photos: remaining });
+    // Keep newly published photos visible until they have an assigned project.
+    for (const photo of remaining.values()) {
+      groups.push({ key: `${photo.category}-${photo.id}`, title: labels[photo.category] || 'Egyedi bútor', photos: [photo] });
+    }
     return groups;
+  }
+
+  function groupKitchenImages(images) {
+    return groupReferenceImages(images, kitchenProjects);
+  }
+
+  function groupPortfolioArchive(images) {
+    const kitchens = groupKitchenImages(images.filter(photo => photo.category === 'konyha'));
+    const others = groupReferenceImages(images.filter(photo => photo.category !== 'konyha'), otherProjects);
+    const projects = [];
+    for (let i = 0; i < Math.max(kitchens.length, others.length); i++) {
+      if (kitchens[i]) projects.push(kitchens[i]);
+      if (others[i]) projects.push(others[i]);
+    }
+    return projects;
   }
 
   function imageSources(reference, variants = {}) {
@@ -75,7 +109,7 @@
     return { ...variant, thumbnail: variant.medium, full: variant.full || reference.url };
   }
 
-  function photoButton(reference, alt, variants, cover = false) {
+  function photoButton(reference, alt, variants, cover = false, sizes) {
     const sources = imageSources(reference, variants);
     const button = document.createElement('button');
     button.type = 'button';
@@ -94,9 +128,9 @@
         [sources.width, sources.full]]);
       image.srcset = [...candidates].filter(([width, url]) => width && url)
         .map(([width, url]) => `${url} ${width}w`).join(', ');
-      image.sizes = cover
+      image.sizes = sizes || (cover
         ? '(max-width: 640px) calc(100vw - 48px), (max-width: 1100px) calc((100vw - 96px) / 2), 560px'
-        : '(max-width: 640px) calc((100vw - 76px) / 2), 240px';
+        : '(max-width: 640px) calc((100vw - 76px) / 2), 240px');
     }
     image.addEventListener('error', () => {
       if (image.dataset.originalFallback === 'true' || sources.thumbnail === reference.url) return;
@@ -111,11 +145,11 @@
     return button;
   }
 
-  function projectCard(project, variants) {
+  function projectCard(project, variants, sizes) {
     const card = document.createElement('article');
     card.className = 'reference-project';
     card.dataset.referenceProject = project.key;
-    card.append(photoButton(project.photos[0], project.title, variants, true));
+    card.append(photoButton(project.photos[0], project.title, variants, true, sizes));
     const body = document.createElement('div');
     body.className = 'reference-project-body';
     const heading = document.createElement('h3');
@@ -130,11 +164,11 @@
       const details = document.createElement('details');
       details.className = 'reference-project-details';
       const summary = document.createElement('summary');
-      summary.textContent = `További ${project.photos.length - 1} kép erről a konyháról`;
+      summary.textContent = `További ${project.photos.length - 1} kép`;
       const gallery = document.createElement('div');
       gallery.className = 'reference-project-extra';
       project.photos.slice(1).forEach((photo, index) => {
-        gallery.append(photoButton(photo, `${project.title} – ${index + 2}. nézet`, variants));
+        gallery.append(photoButton(photo, `${project.title} – ${index + 2}. nézet`, variants, false, sizes));
       });
       details.append(summary, gallery);
       body.append(details);
@@ -167,7 +201,7 @@
 
   function portfolioFigure(photo, variants, cover) {
     const figure = document.createElement('figure');
-    const button = photoButton(photo, photo.caption, variants, cover);
+    const button = photoButton(photo, photo.caption, variants, cover, portfolioPhotoSizes);
     button.className = cover ? 'portfolio-photo' : 'portfolio-extra-photo';
     button.dataset.lightbox = '';
     const caption = document.createElement('figcaption');
@@ -197,12 +231,24 @@
     description.textContent = project.description;
     const actions = document.createElement('div');
     actions.className = 'portfolio-card-actions';
-    const albumButton = document.createElement('button');
-    albumButton.type = 'button';
-    albumButton.dataset.portfolioAlbum = '';
-    const albumText = project.photos.length > 1 ? project.album : 'Kép nagyítása';
-    albumButton.textContent = albumText;
-    albumButton.setAttribute('aria-label', `${albumText} – ${project.title}`);
+    if (project.photos.length > 1) {
+      const album = document.createElement('details');
+      album.className = 'portfolio-album';
+      const summary = document.createElement('summary');
+      summary.textContent = project.album;
+      const photos = document.createElement('div');
+      photos.className = 'portfolio-album-photos';
+      photos.append(...project.photos.slice(1).map(photo => portfolioFigure(photo, variants, false)));
+      album.append(summary, photos);
+      actions.append(album);
+    } else {
+      const albumButton = document.createElement('button');
+      albumButton.type = 'button';
+      albumButton.dataset.portfolioAlbum = '';
+      albumButton.textContent = 'Kép nagyítása';
+      albumButton.setAttribute('aria-label', `Kép nagyítása – ${project.title}`);
+      actions.append(albumButton);
+    }
     const contact = document.createElement('a');
     contact.className = 'btn';
     contact.href = '#ajanlat';
@@ -214,15 +260,9 @@
         projectType.value = project.kind;
       }
     });
-    actions.append(albumButton, contact);
+    actions.append(contact);
     body.append(kind, title, description, actions);
     card.append(body);
-    if (project.photos.length > 1) {
-      const album = document.createElement('div');
-      album.hidden = true;
-      album.append(...project.photos.slice(1).map(photo => portfolioFigure(photo, variants, false)));
-      card.append(album);
-    }
     return card;
   }
 
@@ -237,17 +277,7 @@
       featuredRoot.replaceChildren(status);
     }
 
-    const kitchen = groupKitchenImages(archive.filter(photo => photo.category === 'konyha'));
-    const others = archive.filter(photo => photo.category !== 'konyha').map(photo => ({
-      key: `${photo.category}-${photo.id}`,
-      title: labels[photo.category] || 'Egyedi bútor',
-      photos: [photo]
-    }));
-    const more = [];
-    for (let i = 0; i < Math.max(kitchen.length, others.length); i++) {
-      if (kitchen[i]) more.push(projectCard(kitchen[i], variants));
-      if (others[i]) more.push(projectCard(others[i], variants));
-    }
+    const more = groupPortfolioArchive(archive).map(project => projectCard(project, variants, portfolioPhotoSizes));
     if (more.length) archiveRoot.replaceChildren(...more);
     else archiveRoot.textContent = 'Jelenleg nincs további kép.';
   }
@@ -296,7 +326,7 @@
     }
   }
 
-  const api = { groupKitchenImages, imageSources, partitionPortfolioImages, render };
+  const api = { groupKitchenImages, groupPortfolioArchive, imageSources, partitionPortfolioImages, render };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else {
     window.HEPAReferenceGallery = Object.freeze(api);
