@@ -86,7 +86,7 @@
     load(item.full, true);
   }
 
-  function open(button) {
+  function open(button, returnFocus = button) {
     const group = button.closest('.kitchen-project') || button.closest('.reference-project') || button.closest('.reference-container')
       || button.closest('.gallery');
     const buttons = group ? [...group.querySelectorAll('.gallery-item, [data-lightbox]')] : [button];
@@ -99,7 +99,7 @@
         caption: label || image.alt || 'Bútorreferencia' };
     }).filter(Boolean);
     if (!items.length) return;
-    trigger = button;
+    trigger = returnFocus;
     title.textContent = group?.querySelector('h3, h2')?.textContent.trim() || 'Munkáink részletei';
     strip.replaceChildren();
     for (const [i, item] of items.entries()) {
@@ -149,8 +149,10 @@
 
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element) || isOpen()) return;
-    const button = event.target.closest('.gallery-item, [data-lightbox]');
-    if (button) open(button);
+    const portfolioTrigger = event.target.closest('[data-portfolio-album]');
+    const button = portfolioTrigger?.closest('.portfolio-card')?.querySelector('.portfolio-photo')
+      ?? event.target.closest('.gallery-item, [data-lightbox]');
+    if (button) open(button, portfolioTrigger ?? button);
   });
   closeButton.addEventListener('click', close);
   dialog.addEventListener('click', event => { if (event.target === dialog) close(); });

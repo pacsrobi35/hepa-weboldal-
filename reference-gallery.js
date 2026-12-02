@@ -17,6 +17,40 @@
     { key: 'fa-sarok', title: 'Fa hatású sarokkonyha', ids: [58, 57] },
     { key: 'klasszikus', title: 'Klasszikus fehér sarokkonyha', ids: [56] }
   ];
+  const portfolioProjects = [
+    { key: 'gardrob', category: 'gardrob', kind: 'Gardrób',
+      title: 'Faltól falig beépített gardrób',
+      description: 'Teljes falat kihasználó tároló, belül polcokkal és kihúzható fiókokkal.',
+      album: 'Külső és belső nézet',
+      photos: [
+        [36, 'Elkészült gardrób', 'Világos beépített, faltól falig érő gardrób zárt ajtókkal'],
+        [38, 'Polcok és fiókok belül', 'A nyitott gardrób belseje polcokkal és kihúzott fiókokkal'],
+        [37, 'A gardrób másik nézetből', 'A világos gardrób ajtói oldalnézetből']
+      ] },
+    { key: 'vilagos', category: 'konyha', kind: 'Konyhabútor',
+      title: 'Világos U alakú konyha',
+      description: 'Világos frontok és három oldalon végigfutó munkapult.',
+      photos: [[60, 'Elkészült konyha', 'Világos U alakú konyha egységes bézs frontokkal']] },
+    { key: 'nappali', category: 'nappali', kind: 'Nappali bútor',
+      title: 'Nappalibútor kandallóval',
+      description: 'Egységes falburkolat a tévé és a kandalló körül, zárt tárolókkal.',
+      photos: [[27, 'Elkészült nappalibútor', 'Fehér nappalibútor tévével és beépített kandallóval']] }
+  ];
+
+  function partitionPortfolioImages(images) {
+    const available = new Map(images.map(photo => [Number(photo.id), photo]));
+    const used = new Set();
+    const featured = portfolioProjects.flatMap(project => {
+      const photos = project.photos.flatMap(([id, caption, alt]) => {
+        const photo = available.get(id);
+        if (photo?.category !== project.category) return [];
+        used.add(id);
+        return [{ ...photo, caption, alt: photo.alt || alt }];
+      });
+      return photos.length ? [{ ...project, photos }] : [];
+    });
+    return { featured, archive: images.filter(photo => !used.has(Number(photo.id))) };
+  }
 
   function groupKitchenImages(images) {
     const remaining = [...images];
@@ -131,7 +165,100 @@
     return root;
   }
 
+  function portfolioFigure(photo, variants, cover) {
+    const figure = document.createElement('figure');
+    const button = photoButton(photo, photo.caption, variants, cover);
+    button.className = cover ? 'portfolio-photo' : 'portfolio-extra-photo';
+    button.dataset.lightbox = '';
+    const caption = document.createElement('figcaption');
+    caption.className = 'portfolio-caption';
+    caption.textContent = photo.caption;
+    figure.append(button, caption);
+    return figure;
+  }
+
+  function portfolioCard(project, variants) {
+    const card = document.createElement('article');
+    card.className = `reference-project portfolio-card portfolio-card--${project.key}`;
+    card.dataset.referenceProject = project.key;
+    const title = document.createElement('h3');
+    title.id = `portfolio-${project.key}-title`;
+    title.textContent = project.title;
+    card.setAttribute('aria-labelledby', title.id);
+    card.append(portfolioFigure(project.photos[0], variants, true));
+
+    const body = document.createElement('div');
+    body.className = 'portfolio-card-body';
+    const kind = document.createElement('p');
+    kind.className = 'portfolio-kind';
+    kind.textContent = project.kind;
+    const description = document.createElement('p');
+    description.className = 'portfolio-description';
+    description.textContent = project.description;
+    const actions = document.createElement('div');
+    actions.className = 'portfolio-card-actions';
+    const albumButton = document.createElement('button');
+    albumButton.type = 'button';
+    albumButton.dataset.portfolioAlbum = '';
+    const albumText = project.photos.length > 1 ? project.album : 'Kép nagyítása';
+    albumButton.textContent = albumText;
+    albumButton.setAttribute('aria-label', `${albumText} – ${project.title}`);
+    const contact = document.createElement('a');
+    contact.className = 'btn';
+    contact.href = '#ajanlat';
+    contact.textContent = 'Hasonló bútort szeretnék';
+    contact.addEventListener('click', () => {
+      const projectType = document.getElementById('project_type');
+      if (projectType?.tagName === 'SELECT'
+        && [...projectType.options].some(option => option.value === project.kind)) {
+        projectType.value = project.kind;
+      }
+    });
+    actions.append(albumButton, contact);
+    body.append(kind, title, description, actions);
+    card.append(body);
+    if (project.photos.length > 1) {
+      const album = document.createElement('div');
+      album.hidden = true;
+      album.append(...project.photos.slice(1).map(photo => portfolioFigure(photo, variants, false)));
+      card.append(album);
+    }
+    return card;
+  }
+
+  function renderPortfolio(featuredRoot, archiveRoot, images, variants) {
+    const { featured, archive } = partitionPortfolioImages(images);
+    const cards = featured.map(project => portfolioCard(project, variants));
+    if (cards.length) featuredRoot.replaceChildren(...cards);
+    else {
+      const status = document.createElement('p');
+      status.className = 'portfolio-status';
+      status.textContent = archive.length ? 'A fotókat a További munkáink alatt találja.' : 'Jelenleg nincs közzétett referenciafotó.';
+      featuredRoot.replaceChildren(status);
+    }
+
+    const kitchen = groupKitchenImages(archive.filter(photo => photo.category === 'konyha'));
+    const others = archive.filter(photo => photo.category !== 'konyha').map(photo => ({
+      key: `${photo.category}-${photo.id}`,
+      title: labels[photo.category] || 'Egyedi bútor',
+      photos: [photo]
+    }));
+    const more = [];
+    for (let i = 0; i < Math.max(kitchen.length, others.length); i++) {
+      if (kitchen[i]) more.push(projectCard(kitchen[i], variants));
+      if (others[i]) more.push(projectCard(others[i], variants));
+    }
+    if (more.length) archiveRoot.replaceChildren(...more);
+    else archiveRoot.textContent = 'Jelenleg nincs további kép.';
+  }
+
   function render(images, variants = {}) {
+    const featuredRoot = document.getElementById('portfolio-featured');
+    const archiveRoot = document.getElementById('portfolio-archive');
+    if (featuredRoot && archiveRoot) {
+      renderPortfolio(featuredRoot, archiveRoot, images, variants);
+      return;
+    }
     for (const [category, label] of Object.entries(labels)) {
       const categoryImages = images.filter(image => image.category === category);
       const container = document.getElementById(category);
@@ -156,13 +283,20 @@
           { cache: 'no-store', headers: { accept: 'application/json' } }),
         fetch('/reference-gallery-assets.json').then(result => result.ok ? result.json() : {}).catch(() => ({}))
       ]);
-      if (!response.ok) return;
+      if (!response.ok) throw new Error('Public gallery is unavailable');
       const payload = await response.json();
-      if (Array.isArray(payload.images)) render(payload.images, variants);
-    } catch { /* Keep the existing fallback and the rest of the page usable. */ }
+      if (!Array.isArray(payload.images)) throw new Error('Unexpected public gallery response');
+      render(payload.images, variants);
+    } catch {
+      const status = document.querySelector('#portfolio-featured .portfolio-status');
+      const archive = document.getElementById('portfolio-archive');
+      const message = 'A referenciafotók most nem tölthetők be. Kérjük, próbálja újra később.';
+      if (status) status.textContent = message;
+      if (archive) archive.textContent = message;
+    }
   }
 
-  const api = { groupKitchenImages, imageSources, render };
+  const api = { groupKitchenImages, imageSources, partitionPortfolioImages, render };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else {
     window.HEPAReferenceGallery = Object.freeze(api);
